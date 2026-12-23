@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "quotes": [
+    "入口整理好，牛马也能少跑三趟。",
+    "今天把重复操作交给工具，明天把精力留给值钱的事。"
+  ],
+  "links": [
+    {
+      "key": "example-admin",
+      "title": "示例后台",
+      "url": "https://example.com/admin",
+      "tags": "工作,后台",
+      "note": "这是远程配置示例，不会作为 App 初始数据写入。",
+      "iconType": "letter"
+    }
+  ]
+}

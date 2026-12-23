@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="crop_cache" path="crop/" />
+    <files-path name="custom_icons" path="custom_icons/" />
+    <external-files-path name="app_updates" path="updates/" />
+</paths>

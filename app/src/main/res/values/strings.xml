@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">牛马的工位</string>
+    <string name="widget_schedule_desc">显示最近的日程安排</string>
+</resources>
