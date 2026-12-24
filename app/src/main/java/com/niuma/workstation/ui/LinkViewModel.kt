@@ -421,6 +421,17 @@ class LinkViewModel(
 
     suspend fun accountsOnce(linkId: Long) = extraRepository.accountsOnce(linkId)
 
+    /** 登录提交后判断是否为已保存凭据，避免每次自动填充登录都重复弹保存框。 */
+    suspend fun isCredentialSaved(linkId: Long, username: String, password: String): Boolean {
+        if (password.isBlank()) return false
+        val targetUsername = username.trim()
+        return extraRepository.accountsOnce(linkId).any { account ->
+            if (account.username.trim() != targetUsername) return@any false
+            runCatching { CryptoManager.decrypt(account.passwordCipher) == password }
+                .getOrDefault(false)
+        }
+    }
+
     fun saveAccount(linkId: Long, accountId: Long, label: String, username: String, password: String) {
         val trimmedUsername = username.trim()
         viewModelScope.launch {

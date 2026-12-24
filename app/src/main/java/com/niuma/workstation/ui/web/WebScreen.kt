@@ -9,8 +9,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +65,10 @@ import com.niuma.workstation.util.WebAutofill
 import android.widget.Toast
 import org.json.JSONObject
 import org.json.JSONTokener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebScreen(
@@ -78,17 +83,35 @@ fun WebScreen(
     var pageTitle by remember { mutableStateOf("") }
     var webView by remember { mutableStateOf<WebView?>(null) }
     val accounts by viewModel.accounts(linkId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val coroutineScope = rememberCoroutineScope()
     var showSaveSheet by remember { mutableStateOf(false) }
+    var editingAccountId by remember { mutableStateOf(0L) }
+    var prefillLabel by remember { mutableStateOf("") }
     var prefillUsername by remember { mutableStateOf("") }
     var prefillPassword by remember { mutableStateOf("") }
+
+    fun openCreateSheet(username: String = "", password: String = "") {
+        editingAccountId = 0L
+        prefillLabel = ""
+        prefillUsername = username
+        prefillPassword = password
+        showSaveSheet = true
+    }
+
+    fun openEditSheet(account: AccountEntity) {
+        editingAccountId = account.id
+        prefillLabel = account.label
+        prefillUsername = account.username
+        // 旧密码不明文回显；留空保存即保持原密码。
+        prefillPassword = ""
+        showSaveSheet = true
+    }
 
     fun openSaveSheet(username: String, password: String) {
         if (password.isBlank()) {
             Toast.makeText(context, "未读取到已输入的密码，可在弹窗中手动填写", Toast.LENGTH_SHORT).show()
         }
-        prefillUsername = username
-        prefillPassword = password
-        showSaveSheet = true
+        openCreateSheet(username, password)
     }
 
     fun extractAndSave() {
@@ -242,7 +265,10 @@ fun WebScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                            .clickable { fillAccount(account) }
+                            .combinedClickable(
+                                onClick = { fillAccount(account) },
+                                onLongClick = { openEditSheet(account) }
+                            )
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -281,8 +307,18 @@ fun WebScreen(
                             object {
                                 @JavascriptInterface
                                 fun onLoginCaptured(username: String, password: String) {
-                                    if (password.isNotBlank()) {
-                                        post { openSaveSheet(username, password) }
+                                    if (password.isBlank()) return
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        // 已保存密码自动填充并提交时不再重复弹保存框；
+                                        // 只有新账号或密码发生变化时才询问。
+                                        val alreadySaved = viewModel.isCredentialSaved(
+                                            linkId = linkId,
+                                            username = username,
+                                            password = password
+                                        )
+                                        if (!alreadySaved) {
+                                            webView?.post { openSaveSheet(username, password) }
+                                        }
                                     }
                                 }
                             },
@@ -335,10 +371,18 @@ fun WebScreen(
         AccountSheet(
             link = link!!,
             viewModel = viewModel,
+            initialAccountId = editingAccountId,
+            initialLabel = prefillLabel,
             initialUsername = prefillUsername,
             initialPassword = prefillPassword,
-            onDismiss = { showSaveSheet = false },
-            onSaved = { showSaveSheet = false }
+            onDismiss = {
+                showSaveSheet = false
+                editingAccountId = 0L
+            },
+            onSaved = {
+                showSaveSheet = false
+                editingAccountId = 0L
+            }
         )
     }
 }
