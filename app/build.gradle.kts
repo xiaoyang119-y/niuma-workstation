@@ -12,10 +12,14 @@ android {
         applicationId = "com.niuma.workstation"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "3.0.2"
-        // 发布时可填入固定的 update.json 地址；管理员手动配置优先于内置地址。
-        buildConfigField("String", "UPDATE_URL", "\"\"")
+        versionCode = 6
+        versionName = "3.0.3"
+        // 公开仓库中的更新清单；管理员手动配置优先于内置地址。
+        buildConfigField(
+            "String",
+            "UPDATE_URL",
+            "\"https://raw.githubusercontent.com/xiaoyang119-y/niuma-workstation/main/update.json\""
+        )
         // 自建 Cloudflare Worker：AI 文案在服务端生成，密钥不进入 APK。
         buildConfigField(
             "String",
