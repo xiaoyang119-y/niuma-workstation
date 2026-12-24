@@ -12,8 +12,8 @@ android {
         applicationId = "com.niuma.workstation"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "3.0.4"
+        versionCode = 8
+        versionName = "3.1.0"
         // 公开仓库中的更新清单；管理员手动配置优先于内置地址。
         buildConfigField(
             "String",
@@ -97,6 +97,9 @@ dependencies {
 
     // DataStore：轻量设置
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    // 应用锁：指纹/面容/系统锁屏凭证
+    implementation("androidx.biometric:biometric:1.1.0")
 
     // 图片加载、网页解析、网络请求
     implementation("io.coil-kt:coil-compose:2.6.0")

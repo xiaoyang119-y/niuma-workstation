@@ -32,8 +32,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +94,10 @@ class LinkViewModel(
     private val _updateInfo = MutableStateFlow<AppUpdateInfo?>(null)
     val updateInfo = _updateInfo.asStateFlow()
 
+    val appLockEnabled = settingsRepository.settings
+        .map { it.appLockEnabled }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val schedules = extraRepository.schedules
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -97,6 +105,7 @@ class LinkViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val query = MutableStateFlow("")
+    private val searchKeyword = query.debounce(120)
     private val selectedTag = MutableStateFlow<String?>(null)
     private val editorState = MutableStateFlow(EditorState())
 
@@ -109,9 +118,10 @@ class LinkViewModel(
     val uiState = combine(
         repository.links,
         query,
+        searchKeyword,
         selectedTag,
         settingsRepository.settings
-    ) { links, keyword, tag, settings ->
+    ) { links, inputKeyword, keyword, tag, settings ->
         val filtered = links.filter { link ->
             val matchQuery = keyword.isBlank() || run {
                 val q = keyword.trim().lowercase()
@@ -149,11 +159,13 @@ class LinkViewModel(
         HomeUiState(
             links = sorted,
             allTags = tags,
-            query = keyword,
+            query = inputKeyword,
             selectedTag = tag,
             settings = settings
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun setQuery(value: String) {
         query.value = value
@@ -169,6 +181,10 @@ class LinkViewModel(
 
     fun setExternalBrowser(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setExternalBrowser(enabled) }
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAppLockEnabled(enabled) }
     }
 
     fun recordOpen(id: Long) {
@@ -517,9 +533,10 @@ class LinkViewModel(
     }
 
     fun checkAppUpdate(silent: Boolean = false) {
-        val url = uiState.value.settings.configUrl.ifBlank { BuildConfig.UPDATE_URL }
+        // 更新地址固定在 BuildConfig，不依赖隐藏管理员配置，避免用户误填后无法更新。
+        val url = BuildConfig.UPDATE_URL
         if (url.isBlank()) {
-            if (!silent) messages.tryEmit("尚未配置更新清单地址")
+            if (!silent) messages.tryEmit("更新通道暂不可用")
             return
         }
         viewModelScope.launch {

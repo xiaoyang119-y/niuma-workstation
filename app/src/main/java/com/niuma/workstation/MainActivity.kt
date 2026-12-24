@@ -1,8 +1,8 @@
 package com.niuma.workstation
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,13 +43,14 @@ import com.niuma.workstation.ui.components.glassCard
 import com.niuma.workstation.ui.editor.LinkEditorSheet
 import com.niuma.workstation.ui.home.HomeScreen
 import com.niuma.workstation.ui.schedule.ScheduleScreen
+import com.niuma.workstation.ui.security.AppLockGate
 import com.niuma.workstation.ui.settings.SettingsScreen
 import com.niuma.workstation.ui.stats.StatsScreen
 import com.niuma.workstation.ui.theme.NiumaTheme
 import com.niuma.workstation.ui.update.UpdateHost
 import com.niuma.workstation.ui.web.WebScreen
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -85,6 +86,8 @@ private fun NiumaApp() {
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = bottomDestinations.any { it.route == currentRoute }
 
+    val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
+
     LaunchedEffect(Unit) {
         viewModel.checkAppUpdate(silent = true)
         viewModel.messageFlow.collect { message ->
@@ -92,6 +95,7 @@ private fun NiumaApp() {
         }
     }
 
+    AppLockGate(enabled = appLockEnabled) {
     GlassBackground(dark = dark) {
         Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
@@ -155,9 +159,10 @@ private fun NiumaApp() {
         }
     }
 
-    // 添加/编辑使用底部弹窗，任何主 Tab 都可由首页按钮唤起。
-    LinkEditorSheet(viewModel = viewModel, dark = dark)
-    UpdateHost(viewModel = viewModel)
+        // 添加/编辑使用底部弹窗，任何主 Tab 都可由首页按钮唤起。
+        LinkEditorSheet(viewModel = viewModel, dark = dark)
+        UpdateHost(viewModel = viewModel)
+    }
 }
 
 @Composable

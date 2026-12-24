@@ -22,7 +22,8 @@ data class AppSettings(
     val remoteQuotes: List<String> = emptyList(),
     val onlineQuoteEnabled: Boolean = true,
     val onlineQuote: String = "",
-    val onlineQuoteAt: Long? = null
+    val onlineQuoteAt: Long? = null,
+    val appLockEnabled: Boolean = false
 )
 
 class SettingsRepository(private val context: Context) {
@@ -35,6 +36,7 @@ class SettingsRepository(private val context: Context) {
     private val onlineEnabledKey = booleanPreferencesKey("online_quote_enabled")
     private val onlineQuoteKey = stringPreferencesKey("online_quote")
     private val onlineQuoteAtKey = longPreferencesKey("online_quote_at")
+    private val appLockKey = booleanPreferencesKey("app_lock_enabled")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
@@ -47,7 +49,8 @@ class SettingsRepository(private val context: Context) {
             remoteQuotes = parseQuotes(prefs[quotesKey]),
             onlineQuoteEnabled = prefs[onlineEnabledKey] ?: true,
             onlineQuote = prefs[onlineQuoteKey].orEmpty(),
-            onlineQuoteAt = prefs[onlineQuoteAtKey]
+            onlineQuoteAt = prefs[onlineQuoteAtKey],
+            appLockEnabled = prefs[appLockKey] ?: false
         )
     }
 
@@ -79,6 +82,10 @@ class SettingsRepository(private val context: Context) {
             prefs[onlineQuoteAtKey] = time
             prefs[onlineQuoteKey] = quote
         }
+    }
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[appLockKey] = enabled }
     }
 
     private fun parseQuotes(raw: String?): List<String> {
