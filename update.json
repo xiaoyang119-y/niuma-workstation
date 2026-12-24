@@ -1,10 +1,10 @@
 {
   "version": 1,
   "update": {
-    "versionCode": 8,
-    "versionName": "3.1.0",
-    "apkUrl": "https://github.com/xiaoyang119-y/niuma-workstation/releases/download/v3.1.0/niuma-workstation-v3.1.0.apk",
-    "notes": "1. 设置页全新分组设计，检查更新、排序、备份和安全功能直接开放；\n2. 新增系统生物识别应用锁；\n3. 优化搜索输入和列表计算，减少偶发卡顿；\n4. 更新通道固定内置，更换全新应用图标；\n5. 覆盖安装保留全部本地数据。",
+    "versionCode": 9,
+    "versionName": "3.1.1",
+    "apkUrl": "https://github.com/xiaoyang119-y/niuma-workstation/releases/download/v3.1.1/niuma-workstation-v3.1.1.apk",
+    "notes": "1. 修复只有访问密码、没有用户名的网站保存和填充；\n2. 账号改为可选，密码即可保存；\n3. 优化密码框识别，避免误填搜索框或验证码框；\n4. 相同密码自动去重更新，覆盖安装保留全部数据。",
     "force": false
   }
 }

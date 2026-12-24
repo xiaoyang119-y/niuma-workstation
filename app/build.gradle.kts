@@ -12,8 +12,8 @@ android {
         applicationId = "com.niuma.workstation"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "3.1.0"
+        versionCode = 9
+        versionName = "3.1.1"
         // 公开仓库中的更新清单；管理员手动配置优先于内置地址。
         buildConfigField(
             "String",

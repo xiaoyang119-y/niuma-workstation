@@ -50,7 +50,7 @@ fun AccountSheet(
     val accounts by viewModel.accounts(link.id).collectAsStateWithLifecycle(initialValue = emptyList())
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var label by remember(link.id, initialUsername) { mutableStateOf(initialLabel) }
+    var label by remember(link.id, initialLabel) { mutableStateOf(initialLabel) }
     var username by remember(link.id, initialUsername) { mutableStateOf(initialUsername) }
     var password by remember(link.id, initialPassword) { mutableStateOf(initialPassword) }
 
@@ -65,9 +65,9 @@ fun AccountSheet(
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 32.dp)
         ) {
-            Text("账号密码 · ${link.title}", style = MaterialTheme.typography.titleLarge)
+            Text("登录密码 · ${link.title}", style = MaterialTheme.typography.titleLarge)
             Text(
-                "密码使用本机 Android Keystore 加密，仅在当前 WebView 主动填充时解密。",
+                "有账号就填账号；如果网站只需要访问密码，账号留空即可。密码使用 Android Keystore 加密保存。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.58f)
             )
@@ -91,7 +91,7 @@ fun AccountSheet(
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
-                label = { Text("账号备注，如：主号/测试号") },
+                label = { Text("备注（可选），如：主号/测试密码") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -99,7 +99,7 @@ fun AccountSheet(
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
-                label = { Text("登录账号/手机号/邮箱") },
+                label = { Text("账号/手机号/邮箱；仅密码登录可留空") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -107,7 +107,7 @@ fun AccountSheet(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("登录密码") },
+                label = { Text("登录密码或访问密码") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
@@ -120,7 +120,7 @@ fun AccountSheet(
                 }
                 Button(
                     onClick = {
-                        if (username.isNotBlank() && password.isNotBlank()) {
+                        if (password.isNotBlank()) {
                             viewModel.saveAccount(link.id, 0L, label, username, password)
                             label = ""
                             username = ""
@@ -128,8 +128,11 @@ fun AccountSheet(
                             onSaved()
                         }
                     },
+                    enabled = password.isNotBlank(),
                     modifier = Modifier.weight(1f)
-                ) { Text("保存账号") }
+                ) {
+                    Text(if (username.isBlank()) "保存密码" else "保存账号密码")
+                }
             }
         }
     }
@@ -146,13 +149,13 @@ private fun AccountRow(account: AccountEntity, onDelete: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(account.label, style = MaterialTheme.typography.titleMedium)
             Text(
-                account.username,
+                account.username.ifBlank { "仅访问密码，无用户名" },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.62f)
             )
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Rounded.Delete, contentDescription = "删除账号", tint = MaterialTheme.colorScheme.error)
+            Icon(Icons.Rounded.Delete, contentDescription = "删除密码", tint = MaterialTheme.colorScheme.error)
         }
     }
 }

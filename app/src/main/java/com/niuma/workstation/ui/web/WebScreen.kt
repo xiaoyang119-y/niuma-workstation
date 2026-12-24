@@ -84,7 +84,7 @@ fun WebScreen(
 
     fun openSaveSheet(username: String, password: String) {
         if (password.isBlank()) {
-            Toast.makeText(context, "当前页面没有读取到密码框，可手动添加账号", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "未读取到已输入的密码，可在弹窗中手动填写", Toast.LENGTH_SHORT).show()
         }
         prefillUsername = username
         prefillPassword = password
@@ -119,11 +119,12 @@ fun WebScreen(
         val script = WebAutofill.fillScript(account.username, password)
         webView?.evaluateJavascript(script) { result ->
             val ok = result?.contains("true") == true
-            Toast.makeText(
-                context,
-                if (ok) "已填充 ${account.label}，请确认后登录" else "未找到完整账号密码输入框",
-                Toast.LENGTH_SHORT
-            ).show()
+            val message = when {
+                ok && account.username.isBlank() -> "已填充访问密码，请确认后登录"
+                ok -> "已填充 ${account.label}，请确认后登录"
+                else -> "未找到密码输入框，可手动输入后保存"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
         viewModel.markAccountUsed(account.id)
     }
@@ -186,7 +187,7 @@ fun WebScreen(
             }
 
             IconButton(onClick = { extractAndSave() }) {
-                Icon(Icons.Rounded.Key, contentDescription = "保存当前账号密码")
+                Icon(Icons.Rounded.Key, contentDescription = "保存当前密码")
             }
             IconButton(onClick = { webView?.reload() }) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "刷新")
@@ -246,7 +247,11 @@ fun WebScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "填充 ${account.label} · ${account.username}",
+                            text = if (account.username.isBlank()) {
+                                "填充${account.label}"
+                            } else {
+                                "填充 ${account.label} · ${account.username}"
+                            },
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium
                         )

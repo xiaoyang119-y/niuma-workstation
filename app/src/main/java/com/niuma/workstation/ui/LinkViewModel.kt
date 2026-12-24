@@ -422,30 +422,54 @@ class LinkViewModel(
     suspend fun accountsOnce(linkId: Long) = extraRepository.accountsOnce(linkId)
 
     fun saveAccount(linkId: Long, accountId: Long, label: String, username: String, password: String) {
+        val trimmedUsername = username.trim()
         viewModelScope.launch {
+            if (accountId == 0L && password.isBlank()) {
+                messages.tryEmit("请输入要保存的密码")
+                return@launch
+            }
+
             val encrypted = CryptoManager.encrypt(password)
-            if (accountId == 0L) {
+            val accounts = extraRepository.accountsOnce(linkId)
+
+            val editing = if (accountId != 0L) {
+                accounts.firstOrNull { it.id == accountId }
+            } else {
+                // 同一用户名直接更新密码；仅密码站点按明文去重，避免每次登录生成重复记录。
+                accounts.firstOrNull { existing ->
+                    existing.username == trimmedUsername && when {
+                        trimmedUsername.isNotBlank() -> true
+                        password.isNotBlank() -> runCatching {
+                            CryptoManager.decrypt(existing.passwordCipher) == password
+                        }.getOrDefault(false)
+                        else -> false
+                    }
+                }
+            }
+
+            if (editing != null) {
+                extraRepository.saveAccount(
+                    editing.copy(
+                        label = label.trim().ifBlank { editing.label },
+                        username = trimmedUsername,
+                        passwordCipher = if (password.isBlank()) editing.passwordCipher else encrypted
+                    )
+                )
+                messages.tryEmit("密码已更新")
+            } else {
+                val defaultLabel = if (trimmedUsername.isBlank()) "访问密码" else "默认账号"
                 extraRepository.saveAccount(
                     AccountEntity(
                         linkId = linkId,
-                        label = label.ifBlank { "账号 ${System.currentTimeMillis() % 10000}" },
-                        username = username.trim(),
+                        label = label.trim().ifBlank { defaultLabel },
+                        username = trimmedUsername,
                         passwordCipher = encrypted
                     )
                 )
-            } else {
-                val old = extraRepository.accountsOnce(linkId).firstOrNull { it.id == accountId }
-                if (old != null) {
-                    extraRepository.saveAccount(
-                        old.copy(
-                            label = label.ifBlank { old.label },
-                            username = username.trim(),
-                            passwordCipher = if (password.isBlank()) old.passwordCipher else encrypted
-                        )
-                    )
-                }
+                messages.tryEmit(
+                    if (trimmedUsername.isBlank()) "访问密码已加密保存" else "账号密码已加密保存"
+                )
             }
-            messages.tryEmit("账号已加密保存")
         }
     }
 
