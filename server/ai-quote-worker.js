@@ -27,8 +27,7 @@ const SYSTEM_PROMPT = `
 4. 只返回 JSON：{"quotes":["..."]}，不要输出解释。
 `;
 
-async function generateQuotes(env, count = 12) {
-  const model = env.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct';
+async function runModel(env, model, count) {
   const response = await env.AI.run(model, {
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
@@ -40,12 +39,28 @@ async function generateQuotes(env, count = 12) {
   const raw = response?.response ?? response?.result?.response ?? response;
   const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
   const parsed = JSON.parse(text);
-  const quotes = Array.isArray(parsed.quotes)
+  return Array.isArray(parsed.quotes)
     ? parsed.quotes.map((item) => String(item).trim()).filter(Boolean)
     : [];
+}
 
-  if (quotes.length === 0) throw new Error('AI 返回为空');
-  return quotes.slice(0, count);
+async function generateQuotes(env, count = 12) {
+  const models = [
+    env.AI_MODEL,
+    '@cf/meta/llama-3.1-8b-instruct',
+    '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+  ].filter(Boolean);
+
+  let lastError = null;
+  for (const model of [...new Set(models)]) {
+    try {
+      const quotes = await runModel(env, model, count);
+      if (quotes.length > 0) return quotes.slice(0, count);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error('AI 返回为空');
 }
 
 export default {

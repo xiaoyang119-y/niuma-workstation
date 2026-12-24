@@ -1,0 +1,7 @@
+name = "niuma-quote"
+main = "ai-quote-worker.js"
+compatibility_date = "2026-12-01"
+
+# Cloudflare Workers AI 绑定；不需要把 AI API Key 写进代码。
+[ai]
+binding = "AI"
