@@ -1,5 +1,6 @@
 package com.niuma.workstation.data.quote
 
+import com.niuma.workstation.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -10,9 +11,9 @@ import java.util.concurrent.TimeUnit
 /**
  * 在线文案源。
  *
- * 默认依次尝试多个免 Key 公共接口，避免单一服务抖动导致首页无法更新。
- * 若后续部署自己的 AI 文案 Worker，可通过隐藏管理员配置下发 quotes，
- * 不需要把 AI 平台密钥写进 APK。
+ * 优先请求作者自己的 Cloudflare Worker（由服务端调用 AI 生成），
+ * 失败后依次尝试公共文案接口，避免单一服务抖动导致首页无更新。
+ * AI 平台凭证只能保存在 Worker 服务端，不能写进 APK。
  */
 class OnlineQuoteService {
 
@@ -22,7 +23,24 @@ class OnlineQuoteService {
         .retryOnConnectionFailure(true)
         .build()
 
+    // 首次调用 AI 模型或 Worker 冷启动可能稍慢，给自建接口更长一点的读取时间。
+    private val aiClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
     suspend fun fetchRandom(): String? = withContext(Dispatchers.IO) {
+        val customUrl = BuildConfig.QUOTE_API_URL.trim()
+        if (customUrl.isNotBlank()) {
+            val aiQuote = runCatching {
+                request(aiClient, customUrl, ::parseQuoteCollection)
+            }.getOrNull()
+            if (!aiQuote.isNullOrBlank()) {
+                return@withContext aiQuote.trim()
+            }
+        }
+
         val sources = listOf(
             "https://api.shadiao.pro/du" to ::parseShadiao,
             "https://api.shadiao.pro/chp" to ::parseShadiao,
@@ -31,25 +49,53 @@ class OnlineQuoteService {
         )
 
         for ((url, parser) in sources) {
-            val quote = runCatching { request(url, parser) }.getOrNull()
+            val quote = runCatching { request(client, url, parser) }.getOrNull()
             if (!quote.isNullOrBlank()) return@withContext quote.trim()
         }
         null
     }
 
-    private fun request(url: String, parser: (String) -> String?): String? {
+    private fun request(
+        httpClient: OkHttpClient,
+        url: String,
+        parser: (String) -> String?
+    ): String? {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
             .header("User-Agent", "NiumaWorkstation/Android")
             .build()
 
-        client.newCall(request).execute().use { response ->
+        httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             val body = response.body?.string().orEmpty()
             if (body.isBlank()) return null
             return parser(body)
         }
+    }
+
+    /**
+     * 兼容自建 Worker 的多种返回格式：
+     * {"quotes":["..."]}、{"quote":"..."}、{"data":{"text":"..."}}。
+     */
+    private fun parseQuoteCollection(body: String): String? {
+        val json = JSONObject(body)
+
+        json.optJSONArray("quotes")?.let { array ->
+            val quotes = buildList {
+                for (index in 0 until array.length()) {
+                    array.optString(index).trim().takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+            if (quotes.isNotEmpty()) return quotes.random()
+        }
+
+        json.optString("quote").takeIf { it.isNotBlank() }?.let { return it }
+        json.optString("content").takeIf { it.isNotBlank() }?.let { return it }
+
+        val data = json.optJSONObject("data")
+        return data?.optString("text")?.takeIf { it.isNotBlank() }
+            ?: data?.optString("content")?.takeIf { it.isNotBlank() }
     }
 
     private fun parseShadiao(body: String): String? {
