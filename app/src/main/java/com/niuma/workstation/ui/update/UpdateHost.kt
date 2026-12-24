@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.niuma.workstation.data.update.ApkInstallResult
 import com.niuma.workstation.ui.LinkViewModel
 
 @Composable
@@ -34,8 +35,8 @@ fun UpdateHost(viewModel: LinkViewModel) {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
                 val info = updateInfo ?: return
                 if (id == downloadId) {
-                    val installed = viewModel.installDownloadedUpdate(info.versionCode)
-                    if (!installed) {
+                    val result = viewModel.installDownloadedUpdate(info.versionCode)
+                    if (result == ApkInstallResult.APK_NOT_FOUND) {
                         Toast.makeText(context, "下载完成，但未找到安装包，请稍后重试", Toast.LENGTH_LONG).show()
                     }
                 }
@@ -53,9 +54,12 @@ fun UpdateHost(viewModel: LinkViewModel) {
         text = { Text(info.notes) },
         confirmButton = {
             Button(onClick = {
-                val existing = viewModel.installDownloadedUpdate(info.versionCode)
-                if (!existing) {
-                    downloadId = viewModel.startUpdateDownload(info)
+                when (viewModel.installDownloadedUpdate(info.versionCode)) {
+                    ApkInstallResult.STARTED -> Unit
+                    ApkInstallResult.NEED_INSTALL_PERMISSION -> Unit
+                    ApkInstallResult.APK_NOT_FOUND -> {
+                        downloadId = viewModel.startUpdateDownload(info)
+                    }
                 }
             }) { Text(if (downloadId >= 0) "重新下载" else "下载并安装") }
         },

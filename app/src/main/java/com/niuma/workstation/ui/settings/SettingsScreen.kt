@@ -148,6 +148,24 @@ fun SettingsScreen(viewModel: LinkViewModel, dark: Boolean) {
         }
 
         SettingCard(dark) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Download, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("应用更新", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "启动时自动检查，也可以手动检查并下载覆盖安装。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.58f)
+                    )
+                }
+                TextButton(onClick = { viewModel.checkAppUpdate() }) {
+                    Text("检查")
+                }
+            }
+        }
+
+        SettingCard(dark) {
             Text("数据备份", fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(

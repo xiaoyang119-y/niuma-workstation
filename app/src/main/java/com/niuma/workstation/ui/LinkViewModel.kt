@@ -23,6 +23,7 @@ import com.niuma.workstation.data.quote.OnlineQuoteService
 import com.niuma.workstation.data.repo.ExtraRepository
 import com.niuma.workstation.data.repo.LinkRepository
 import com.niuma.workstation.data.security.CryptoManager
+import com.niuma.workstation.data.update.ApkInstallResult
 import com.niuma.workstation.data.update.AppUpdateInfo
 import com.niuma.workstation.data.update.AppUpdateManager
 import com.niuma.workstation.util.IconStyle
@@ -543,12 +544,27 @@ class LinkViewModel(
             .getOrDefault(-1L)
     }
 
-    fun installDownloadedUpdate(versionCode: Int): Boolean {
-        val file = updateManager.downloadedApk(versionCode) ?: return false
+    fun installDownloadedUpdate(versionCode: Int): ApkInstallResult {
+        val file = updateManager.downloadedApk(versionCode)
+            ?: return ApkInstallResult.APK_NOT_FOUND
+
+        if (!updateManager.canInstallApk()) {
+            val opened = updateManager.openUnknownSourceSettings()
+            if (opened) {
+                messages.tryEmit("请先允许安装未知应用，返回后再次点击安装")
+            } else {
+                messages.tryEmit("请在系统设置中允许安装未知应用")
+            }
+            return ApkInstallResult.NEED_INSTALL_PERMISSION
+        }
+
         return runCatching {
             updateManager.install(file)
-            true
-        }.getOrDefault(false)
+            ApkInstallResult.STARTED
+        }.getOrElse {
+            messages.tryEmit("无法调起安装器，请重试或使用系统安装器打开 APK")
+            ApkInstallResult.APK_NOT_FOUND
+        }
     }
 
     // ---------------- 备份 ----------------

@@ -4,7 +4,9 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,6 +23,12 @@ data class AppUpdateInfo(
     val notes: String,
     val force: Boolean
 )
+
+enum class ApkInstallResult {
+    STARTED,
+    NEED_INSTALL_PERMISSION,
+    APK_NOT_FOUND
+}
 
 /**
  * 应用内更新检查。
@@ -91,6 +99,24 @@ class AppUpdateManager(private val context: Context) {
         val dir = File(context.getExternalFilesDir(null), "updates")
         val file = File(dir, "niuma-workstation-$versionCode.apk")
         return file.takeIf { it.exists() && it.length() > 10_000 }
+    }
+
+    /** Android 8.0+ 安装未知来源 APK 前，需要用户授予“安装未知应用”权限。 */
+    fun canInstallApk(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+    }
+
+    fun openUnknownSourceSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
     }
 
     fun install(file: File) {

@@ -1,10 +1,10 @@
 {
   "version": 1,
   "update": {
-    "versionCode": 6,
-    "versionName": "3.0.3",
-    "apkUrl": "https://github.com/xiaoyang119-y/niuma-workstation/releases/download/v3.0.3/niuma-workstation-v3.0.3.apk",
-    "notes": "1. 已接入 GitHub 公开更新通道；\n2. 优化 AI 每日一言请求与失败降级；\n3. 覆盖安装不会清除链接、账号密文、日程和统计数据。",
+    "versionCode": 7,
+    "versionName": "3.0.4",
+    "apkUrl": "https://github.com/xiaoyang119-y/niuma-workstation/releases/download/v3.0.4/niuma-workstation-v3.0.4.apk",
+    "notes": "1. 设置页新增手动检查更新入口；\n2. 优化未知来源安装权限引导；\n3. 保留链接、账号密文、日程、统计和排序数据。",
     "force": false
   }
 }
